@@ -10,6 +10,7 @@ from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from environment.env import get_env
@@ -59,15 +60,10 @@ class StepRequest(BaseModel):
 # Routes
 # ---------------------------------------------------------------------------
 
-@app.get("/", response_model=HealthResponse)
+@app.get("/", response_class=FileResponse)
 async def root():
-    """Health check — returns 200 if environment is live."""
-    return HealthResponse(
-        status="ok",
-        environment="DebtSolve AI",
-        version="1.0.0",
-        tasks=[t.value for t in ALL_TASK_NAMES],
-    )
+    """Serve the DebtSolve AI dashboard."""
+    return FileResponse("dashboard.html", media_type="text/html")
 
 @app.get("/health", response_model=HealthResponse)
 async def health():

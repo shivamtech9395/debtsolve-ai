@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DebtSolve AI — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #0a0a0f;
+  --surface: #13131a;
+  --surface2: #1c1c27;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.12);
+  --text: #f0f0f5;
+  --muted: #8888aa;
+  --accent1: #6c63ff;
+  --accent2: #00d9a3;
+  --accent3: #ff6b6b;
+  --accent4: #ffd93d;
+  --accent5: #4ecdc4;
+  --font: 'Syne', sans-serif;
+  --mono: 'DM Mono', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; overflow-x: hidden; }
+
+/* Animated background blobs */
+.bg-blobs { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.12; animation: drift 12s ease-in-out infinite; }
+.blob1 { width: 500px; height: 500px; background: var(--accent1); top: -100px; left: -100px; animation-delay: 0s; }
+.blob2 { width: 400px; height: 400px; background: var(--accent2); bottom: -100px; right: -50px; animation-delay: 4s; }
+.blob3 { width: 300px; height: 300px; background: var(--accent3); top: 40%; left: 40%; animation-delay: 8s; }
+@keyframes drift { 0%,100%{transform:translate(0,0) scale(1)} 33%{transform:translate(30px,-20px) scale(1.05)} 66%{transform:translate(-20px,30px) scale(0.95)} }
+
+/* Layout */
+.shell { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 100vh; }
+
+/* Topbar */
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 16px 32px; border-bottom: 1px solid var(--border); background: rgba(10,10,15,0.8); backdrop-filter: blur(20px); position: sticky; top: 0; z-index: 100; }
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-mark { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, var(--accent1), var(--accent2)); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.logo-text { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; }
+.logo-text span { color: var(--accent2); }
+.top-right { display: flex; align-items: center; gap: 16px; }
+.status-pill { display: flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(0,217,163,0.3); background: rgba(0,217,163,0.08); font-size: 12px; font-weight: 600; color: var(--accent2); letter-spacing: 0.03em; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent2); animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+.version { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+/* Main content */
+.content { padding: 32px; flex: 1; max-width: 1400px; margin: 0 auto; width: 100%; }
+
+/* Section title */
+.section-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.section-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+/* Metric cards row */
+.metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+.metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; position: relative; overflow: hidden; transition: border-color 0.2s, transform 0.2s; }
+.metric-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+.metric-card::before { content:''; position:absolute; inset:0; opacity:0.06; }
+.mc1::before { background: linear-gradient(135deg, var(--accent1), transparent); }
+.mc2::before { background: linear-gradient(135deg, var(--accent2), transparent); }
+.mc3::before { background: linear-gradient(135deg, var(--accent3), transparent); }
+.mc4::before { background: linear-gradient(135deg, var(--accent4), transparent); }
+.metric-icon { font-size: 20px; margin-bottom: 12px; }
+.metric-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+.metric-value { font-size: 28px; font-weight: 800; letter-spacing: -1px; }
+.metric-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.v1 { color: var(--accent1); }
+.v2 { color: var(--accent2); }
+.v3 { color: var(--accent3); }
+.v4 { color: var(--accent4); }
+
+/* Two column layout */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 32px; }
+.three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 32px; }
+
+/* Cards */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 24px; transition: border-color 0.2s; }
+.card:hover { border-color: var(--border2); }
+.card-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 4px; letter-spacing: -0.3px; }
+.card-sub { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+
+/* Task selector */
+.task-tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+.task-tab { padding: 8px 16px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-family: var(--font); font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+.task-tab:hover { border-color: var(--border2); color: var(--text); }
+.task-tab.active { color: #0a0a0f; font-weight: 700; }
+.tab-easy.active { background: var(--accent2); border-color: var(--accent2); }
+.tab-medium.active { background: var(--accent4); border-color: var(--accent4); }
+.tab-hard.active { background: var(--accent3); border-color: var(--accent3); }
+
+/* Debt bars */
+.debt-item { margin-bottom: 16px; }
+.debt-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.debt-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.debt-rate { font-size: 13px; font-weight: 700; font-family: var(--mono); }
+.debt-meta { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+.bar-track { height: 6px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 3px; transition: width 0.8s cubic-bezier(0.4,0,0.2,1); }
+.overdue-badge { font-size: 10px; padding: 2px 7px; border-radius: 6px; background: rgba(255,107,107,0.15); color: var(--accent3); font-weight: 600; border: 1px solid rgba(255,107,107,0.25); margin-left: 6px; }
+
+/* API tester */
+.api-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 10px; border: none; font-family: var(--font); font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+.btn-primary { background: linear-gradient(135deg, var(--accent1), #8b5cf6); color: white; }
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(108,99,255,0.4); }
+.btn-success { background: linear-gradient(135deg, var(--accent2), #00b386); color: #0a0a0f; }
+.btn-success:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(0,217,163,0.4); }
+.btn-warn { background: linear-gradient(135deg, var(--accent4), #ff9f1c); color: #0a0a0f; }
+.btn-warn:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(255,217,61,0.4); }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+
+select, textarea { background: var(--surface2); border: 1px solid var(--border2); border-radius: 10px; color: var(--text); font-family: var(--mono); font-size: 13px; padding: 10px 14px; width: 100%; margin-bottom: 12px; outline: none; transition: border-color 0.2s; }
+select:focus, textarea:focus { border-color: var(--accent1); }
+textarea { min-height: 120px; resize: vertical; line-height: 1.6; }
+
+.response-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; font-family: var(--mono); font-size: 12px; line-height: 1.8; color: var(--text); min-height: 80px; white-space: pre-wrap; word-break: break-all; max-height: 280px; overflow-y: auto; }
+.response-box.success { border-color: rgba(0,217,163,0.3); }
+.response-box.error { border-color: rgba(255,107,107,0.3); }
+
+/* Reward meter */
+.reward-display { display: flex; align-items: center; gap: 14px; padding: 16px; background: var(--surface2); border-radius: 12px; margin-top: 12px; }
+.reward-num { font-size: 32px; font-weight: 800; font-family: var(--mono); color: var(--accent2); min-width: 70px; }
+.reward-track { flex: 1; height: 8px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
+.reward-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent1), var(--accent2)); transition: width 0.8s cubic-bezier(0.4,0,0.2,1); }
+.reward-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* Step pills */
+.step-row { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.step-pill { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--muted); transition: all 0.2s; }
+.step-pill.done { background: rgba(0,217,163,0.15); border-color: var(--accent2); color: var(--accent2); }
+.step-pill.active { background: var(--accent1); border-color: var(--accent1); color: white; }
+
+/* Log box */
+.log-box { background: #0d0d14; border: 1px solid var(--border); border-radius: 12px; padding: 16px; font-family: var(--mono); font-size: 12px; line-height: 2; max-height: 200px; overflow-y: auto; }
+.log-start { color: var(--accent2); }
+.log-step { color: #7eb8f7; }
+.log-end { color: var(--accent4); }
+
+/* Endpoint list */
+.endpoint-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.endpoint-row:last-child { border-bottom: none; }
+.method { font-size: 11px; font-weight: 700; font-family: var(--mono); padding: 3px 8px; border-radius: 6px; min-width: 44px; text-align: center; }
+.get { background: rgba(0,217,163,0.15); color: var(--accent2); }
+.post { background: rgba(108,99,255,0.15); color: var(--accent1); }
+.endpoint-path { font-family: var(--mono); font-size: 13px; color: var(--text); flex: 1; }
+.endpoint-desc { font-size: 12px; color: var(--muted); }
+
+/* Animations */
+@keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+.metric-card { animation: fadeUp 0.5s ease both; }
+.mc1{animation-delay:0.05s} .mc2{animation-delay:0.1s} .mc3{animation-delay:0.15s} .mc4{animation-delay:0.2s}
+.card { animation: fadeUp 0.5s ease both; animation-delay: 0.25s; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="bg-blobs">
+  <div class="blob blob1"></div>
+  <div class="blob blob2"></div>
+  <div class="blob blob3"></div>
+</div>
+
+<div class="shell">
+  <div class="topbar">
+    <div class="logo">
+      <div class="logo-mark">🏦</div>
+      <div class="logo-text">Debt<span>Solve</span> AI</div>
+    </div>
+    <div class="top-right">
+      <div class="status-pill"><div class="status-dot"></div> Environment Live</div>
+      <div class="version">v1.0.0 · OpenEnv</div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- Metrics -->
+    <div class="section-label">Overview</div>
+    <div class="metrics-grid">
+      <div class="metric-card mc1">
+        <div class="metric-icon">🎯</div>
+        <div class="metric-label">Total Tasks</div>
+        <div class="metric-value v1">3</div>
+        <div class="metric-sub">Easy · Medium · Hard</div>
+      </div>
+      <div class="metric-card mc2">
+        <div class="metric-icon">⚡</div>
+        <div class="metric-label">Max Steps</div>
+        <div class="metric-value v2">8</div>
+        <div class="metric-sub">Per episode</div>
+      </div>
+      <div class="metric-card mc3">
+        <div class="metric-icon">💰</div>
+        <div class="metric-label">Reward Range</div>
+        <div class="metric-value v3">0–1</div>
+        <div class="metric-sub">Partial credit grading</div>
+      </div>
+      <div class="metric-card mc4">
+        <div class="metric-icon">🧠</div>
+        <div class="metric-label">LLM Model</div>
+        <div class="metric-value v4" style="font-size:18px;margin-top:4px;">Qwen 2.5</div>
+        <div class="metric-sub">72B Instruct</div>
+      </div>
+    </div>
+
+    <!-- Debt Portfolio + API Tester -->
+    <div class="two-col">
+
+      <!-- Debt Portfolio -->
+      <div class="card">
+        <div class="card-title">Debt portfolio viewer</div>
+        <div class="card-sub">Live financial scenarios per task</div>
+        <div class="task-tabs">
+          <button class="task-tab tab-easy active" onclick="showTask('easy',this)">Easy — Raj Kumar</button>
+          <button class="task-tab tab-medium" onclick="showTask('medium',this)">Medium — Priya Sharma</button>
+          <button class="task-tab tab-hard" onclick="showTask('hard',this)">Hard — Vikram Mehta</button>
+        </div>
+
+        <div id="portfolio-easy">
+          <div class="debt-item">
+            <div class="debt-header"><span class="debt-name">Amazon Pay Later <span class="overdue-badge">OVERDUE</span></span><span class="debt-rate" style="color:#ff6b6b;">26% eff.</span></div>
+            <div class="debt-meta">₹45,000 outstanding · min ₹3,800/mo</div>
+            <div class="bar-track"><div class="bar-fill" style="width:100%;background:linear-gradient(90deg,#ff6b6b,#ff4444);"></div></div>
+          </div>
+          <div class="debt-item">
+            <div class="debt-header"><span class="debt-name">HDFC Bank Credit Card</span><span class="debt-rate" style="color:#ffd93d;">36%</span></div>
+            <div class="debt-meta">₹85,000 outstanding · min ₹2,500/mo</div>
+            <div class="bar-track"><div class="bar-fill" style="width:88%;background:linear-gradient(90deg,#ffd93d,#ff9f1c);"></div></div>
+          </div>
+          <div class="debt-item">
+            <div class="debt-header"><span class="debt-name">Bajaj Finserv Personal Loan</span><span class="debt-rate" style="color:#6c63ff;">14.5%</span></div>
+            <div class="debt-meta">₹2,00,000 outstanding · min ₹6,200/mo</div>
+            <div class="bar-track"><div class="bar-fill" style="width:40%;background:linear-gradient(90deg,#6c63ff,#8b5cf6);"></div></div>
+          </div>
+          <div class="debt-item">
+            <div class="debt-header"><span class="debt-name">SBI Education Loan</span><span class="debt-rate" style="color:#00d9a3;">8.5%</span></div>
+            <div class="debt-meta">₹3,50,000 outstanding · min ₹4,100/mo</div>
+            <div class="bar-track"><div class="bar-fill" style="width:24%;background:linear-gradient(90deg,#00d9a3,#00b386);"></div></div>
+          </div>
+          <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:13px;">
+            <span style="color:var(--muted);">Monthly income</span><span style="font-weight:700;color:var(--accent2);">₹60,000</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:6px;">
+            <span style="color:var(--muted);">Monthly surplus</span><span style="font-weight:700;color:var(--accent4);">₹3,500</span>
+          </div>
+        </div>
+
+        <div id="portfolio-medium" style="display:none;">
+          <div class="debt-item">
+            <div class="debt-header"><span class="debt-name">Axis Bank CC</span><span class="debt-rate" style="color:#ff6b6b;">42%</span></div>
+            <div class="debt-meta">₹1,20,000 outstanding · min ₹3,600/mo</div>
+            <div class="bar-track"><div class="bar-fill" style="width:100%;background:linear-gradient(90deg,#ff6b6b,#ff4444);"></div></div>
+          </div>
+          <div class="debt-item">
+            <div class="debt-header"><span class="debt-name">ICICI Credit Card</span><span class="debt-rate" style="color:#ffd93d;">36%</span></div>
+            <div class="debt-meta">₹55,000 outstanding · min ₹1,650/mo</div>
+            <div class="bar-track"><div class="bar-fill" style="width:86%;background:linear-gradient(90deg,#ffd93d,#ff9f1c);"></div></div>
+          </div>
+          <div class="debt-item">
+            <div class="debt-header"><span class="debt-name">Kotak Personal Loan</span><span class="debt-rate" style="color:#6c63ff;">16%</span></div>
+            <div class="debt-meta">₹3,00,000 outstanding · min ₹8,500/mo</div>
+            <div class="bar-track"><div class="bar-fill" style="width:38%;background:linear-gradient(90deg,#6c63ff,#8b5cf6);"></div></div>
+          </div>
+          <div class="debt-item">
+            <div class="debt-header"><span class="debt-name">SBI Home Loan</span><span class="debt-rate" style="color:#00d9a3;">8.75%</span></div>
+            <div class="debt-meta">₹45,00,000 outstanding · min ₹38,000/mo</div>
+            <div class="bar-track"><div class="bar-fill" style="width:21%;background:linear-gradient(90deg,#00d9a3,#00b386);"></div></div>
+          </div>
+          <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:13px;">
+            <span style="color:var(--muted);">Monthly income</span><span style="font-weight:700;color:var(--accent2);">₹85,000</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:6px;">
+            <span style="color:var(--muted);">Monthly surplus</span><span style="font-weight:700;color:var(--accent4);">₹12,300</span>
+          </div>
+        </div>
+
+        <div id="portfolio-hard" style="display:none;">
+          <div style="padding:10px 14px;background:rgba(255,107,107,0.08);border:1px solid rgba(255,107,107,0.2);border-radius:10px;font-size:13px;color:var(--accent3);margin-bottom:16px;font-weight:600;">
+            ⚠ Income crisis — dropped from ₹55,000 to ₹22,000/month
+          </div>
+          <div class="debt-item">
+            <div class="debt-header"><span class="debt-name">HDFC Regalia CC <span class="overdue-badge">OVERDUE</span></span><span class="debt-rate" style="color:#ff6b6b;">44.5% eff.</span></div>
+            <div class="debt-meta">₹1,80,000 outstanding · penalty 2.5%/mo</div>
+            <div class="bar-track"><div class="bar-fill" style="width:100%;background:linear-gradient(90deg,#ff6b6b,#ff4444);"></div></div>
+          </div>
+          <div class="debt-item">
+            <div class="debt-header"><span class="debt-name">Tata Capital Loan</span><span class="debt-rate" style="color:#ffd93d;">18%</span></div>
+            <div class="debt-meta">₹4,00,000 outstanding · min ₹11,000/mo</div>
+            <div class="bar-track"><div class="bar-fill" style="width:43%;background:linear-gradient(90deg,#ffd93d,#ff9f1c);"></div></div>
+          </div>
+          <div class="debt-item">
+            <div class="debt-header"><span class="debt-name">Flipkart Pay Later <span class="overdue-badge">OVERDUE</span></span><span class="debt-rate" style="color:#6c63ff;">0% + fees</span></div>
+            <div class="debt-meta">₹95,000 outstanding · late fee risk 3%/mo</div>
+            <div class="bar-track"><div class="bar-fill" style="width:60%;background:linear-gradient(90deg,#6c63ff,#8b5cf6);"></div></div>
+          </div>
+          <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:13px;">
+            <span style="color:var(--muted);">Current income</span><span style="font-weight:700;color:var(--accent3);">₹22,000</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:6px;">
+            <span style="color:var(--muted);">Credit score</span><span style="font-weight:700;color:var(--accent4);">740 → protecting</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live API Tester -->
+      <div class="card">
+        <div class="card-title">Live API tester</div>
+        <div class="card-sub">Test the environment in real-time</div>
+
+        <div class="step-row" id="step-pills">
+          <div class="step-pill active">1</div>
+          <div class="step-pill">2</div>
+          <div class="step-pill">3</div>
+          <div class="step-pill">4</div>
+          <div class="step-pill">5</div>
+          <div class="step-pill">6</div>
+          <div class="step-pill">7</div>
+          <div class="step-pill">8</div>
+        </div>
+
+        <select id="task-select">
+          <option value="debt_prioritization">Task 1 — Debt Prioritization (Easy)</option>
+          <option value="budget_reallocation">Task 2 — Budget Reallocation (Medium)</option>
+          <option value="crisis_negotiation">Task 3 — Crisis Negotiation (Hard)</option>
+        </select>
+
+        <div class="btn-row">
+          <button class="api-btn btn-primary" onclick="doReset()">⚡ Reset Episode</button>
+          <button class="api-btn btn-success" onclick="doStep()">▶ Run Step</button>
+          <button class="api-btn btn-warn" onclick="doHealth()">💓 Health Check</button>
+        </div>
+
+        <textarea id="action-input" placeholder='Action JSON — e.g.&#10;{&#10;  "ordered_debt_ids": ["d3","d1","d2","d4"],&#10;  "reasoning": "Highest effective rate first..."&#10;}'></textarea>
+
+        <div class="response-box" id="response-box">Response will appear here...</div>
+
+        <div class="reward-display" id="reward-display" style="display:none;">
+          <div>
+            <div class="reward-label">Reward</div>
+            <div class="reward-num" id="reward-num">0.00</div>
+          </div>
+          <div style="flex:1;">
+            <div class="reward-track"><div class="reward-fill" id="reward-fill" style="width:0%;"></div></div>
+            <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:11px;color:var(--muted);">
+              <span>0.0</span><span>0.5</span><span>1.0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- API Endpoints + Stdout Logs -->
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">API endpoints</div>
+        <div class="card-sub">Full OpenEnv spec compliance</div>
+        <div class="endpoint-row"><span class="method get">GET</span><span class="endpoint-path">/health</span><span class="endpoint-desc">Ping — returns 200</span></div>
+        <div class="endpoint-row"><span class="method post">POST</span><span class="endpoint-path">/reset</span><span class="endpoint-desc">Start new episode</span></div>
+        <div class="endpoint-row"><span class="method post">POST</span><span class="endpoint-path">/step</span><span class="endpoint-desc">Execute agent action</span></div>
+        <div class="endpoint-row"><span class="method get">GET</span><span class="endpoint-path">/state</span><span class="endpoint-desc">Internal state snapshot</span></div>
+        <div class="endpoint-row"><span class="method get">GET</span><span class="endpoint-path">/tasks</span><span class="endpoint-desc">List all tasks</span></div>
+        <div class="endpoint-row"><span class="method get">GET</span><span class="endpoint-path">/docs</span><span class="endpoint-desc">Swagger UI</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">inference.py stdout log</div>
+        <div class="card-sub">Hackathon-compliant output format</div>
+        <div class="log-box">
+<span class="log-start">[START]</span> task=debt_prioritization env=debtsolve_ai model=Qwen/Qwen2.5-72B-Instruct
+<span class="log-step">[STEP]</span> step=1 action={"ordered_debt_ids":["d3","d1","d2","d4"],...} reward=0.86 done=false error=null
+<span class="log-step">[STEP]</span> step=2 action={"ordered_debt_ids":["d3","d1","d2","d4"],...} reward=0.82 done=false error=null
+<span class="log-step">[STEP]</span> step=3 action={"ordered_debt_ids":["d3","d1","d2","d4"],...} reward=0.79 done=false error=null
+<span class="log-step">[STEP]</span> step=4 action={"ordered_debt_ids":["d3","d1","d2","d4"],...} reward=0.84 done=true error=null
+<span class="log-end">[END]</span> success=true steps=4 score=0.828 rewards=0.86,0.82,0.79,0.84
+
+<span class="log-start">[START]</span> task=budget_reallocation env=debtsolve_ai model=Qwen/Qwen2.5-72B-Instruct
+<span class="log-step">[STEP]</span> step=1 action={"allocations":{"r1":9000,"r2":3300},...} reward=0.76 done=false error=null</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const BASE = window.location.origin;
+let currentStep = 1;
+
+async function doHealth() {
+  const box = document.getElementById('response-box');
+  box.className = 'response-box';
+  box.textContent = 'Pinging /health...';
+  try {
+    const r = await fetch(BASE + '/health');
+    const d = await r.json();
+    box.className = 'response-box success';
+    box.textContent = JSON.stringify(d, null, 2);
+  } catch(e) {
+    box.className = 'response-box error';
+    box.textContent = 'Error: ' + e.message;
+  }
+}
+
+async function doReset() {
+  const box = document.getElementById('response-box');
+  box.className = 'response-box';
+  box.textContent = 'Resetting environment...';
+  const task = document.getElementById('task-select').value;
+  currentStep = 1;
+  updatePills(0, 8);
+  document.getElementById('reward-display').style.display = 'none';
+  try {
+    const r = await fetch(BASE + '/reset', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({task_name: task})
+    });
+    const d = await r.json();
+    box.className = 'response-box success';
+    box.textContent = JSON.stringify(d, null, 2);
+    const ta = document.getElementById('action-input');
+    if(task === 'debt_prioritization') {
+      ta.value = JSON.stringify({ordered_debt_ids:["d3","d1","d2","d4"],reasoning:"Prioritizing by effective interest rate. d3 is overdue (26% effective), d1 credit card 36%, d2 personal 14.5%, d4 student 8.5%."}, null, 2);
+    } else if(task === 'budget_reallocation') {
+      ta.value = JSON.stringify({allocations:{r1:9000,r2:3300,r3:0,r4:0,r5:0},reasoning:"Directing entire surplus to highest rate debts first. Axis CC at 42% gets most, ICICI CC 36% gets remainder."}, null, 2);
+    } else {
+      ta.value = JSON.stringify({creditor_id:"n1",option:"accept_settlement",counter_offer_amount:null,reasoning:"HDFC Regalia is overdue with 2.5% penalty. Settlement saves significant principal. Creditor motivated to settle."}, null, 2);
+    }
+  } catch(e) {
+    box.className = 'response-box error';
+    box.textContent = 'Error: ' + e.message + '\n\nMake sure the environment is running.';
+  }
+}
+
+async function doStep() {
+  const box = document.getElementById('response-box');
+  box.className = 'response-box';
+  box.textContent = 'Executing step...';
+  let action;
+  try { action = JSON.parse(document.getElementById('action-input').value); }
+  catch(e) { box.className='response-box error'; box.textContent='Invalid JSON in action field.'; return; }
+  try {
+    const r = await fetch(BASE + '/step', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({action})
+    });
+    const d = await r.json();
+    box.className = 'response-box success';
+    box.textContent = JSON.stringify(d, null, 2);
+    const reward = d.reward || 0;
+    const rewardDisplay = document.getElementById('reward-display');
+    rewardDisplay.style.display = 'flex';
+    document.getElementById('reward-num').textContent = reward.toFixed(3);
+    document.getElementById('reward-fill').style.width = (reward * 100).toFixed(1) + '%';
+    updatePills(currentStep, d.observation?.step <= 4 ? 4 : 8);
+    currentStep++;
+  } catch(e) {
+    box.className = 'response-box error';
+    box.textContent = 'Error: ' + e.message + '\n\nCall Reset first, then Step.';
+  }
+}
+
+function updatePills(done, total) {
+  const c = document.getElementById('step-pills');
+  c.innerHTML = '';
+  for(let i = 1; i <= total; i++) {
+    const p = document.createElement('div');
+    p.className = 'step-pill' + (i < done ? ' done' : i === done ? ' active' : '');
+    p.textContent = i;
+    c.appendChild(p);
+  }
+}
+
+function showTask(t, el) {
+  ['easy','medium','hard'].forEach(x => {
+    document.getElementById('portfolio-'+x).style.display = x===t?'block':'none';
+  });
+  document.querySelectorAll('.task-tab').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+}
+</script>
+</body>
+</html>
