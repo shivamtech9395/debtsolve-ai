@@ -1,0 +1,124 @@
+name: debtsolve-ai
+version: "1.0.0"
+description: >
+  DebtSolve AI is a real-world financial debt resolution environment for LLM agents.
+  The agent acts as an AI financial advisor helping individuals in debt distress.
+  It must prioritize debts, reallocate budgets, and negotiate with creditors under
+  an income crisis — all graded with partial-credit reward signals.
+
+author: Shivam
+license: MIT
+
+environment:
+  base_url: "${API_BASE_URL}"
+  endpoints:
+    health: GET /health
+    reset:  POST /reset
+    step:   POST /step
+    state:  GET  /state
+    tasks:  GET  /tasks
+
+tasks:
+  - name: debt_prioritization
+    description: >
+      Order debts by repayment priority to minimize total interest paid.
+      Evaluates understanding of interest rates, overdue penalties, and
+      avalanche/snowball repayment strategies.
+    difficulty: easy
+    max_steps: 4
+    reward_range: [0.0, 1.0]
+    action_schema:
+      type: object
+      required: [ordered_debt_ids, reasoning]
+      properties:
+        ordered_debt_ids:
+          type: array
+          items: {type: string}
+          description: Debt IDs ordered from highest to lowest payment priority
+        reasoning:
+          type: string
+          minLength: 10
+          description: Agent's explanation for the ordering decision
+
+  - name: budget_reallocation
+    description: >
+      Allocate monthly surplus budget across debts over 8 months to minimize
+      total interest paid. Reward is proportional to interest saved vs
+      minimum-only baseline. Partial credit per correct monthly decision.
+    difficulty: medium
+    max_steps: 8
+    reward_range: [0.0, 1.0]
+    action_schema:
+      type: object
+      required: [allocations, reasoning]
+      properties:
+        allocations:
+          type: object
+          additionalProperties: {type: number, minimum: 0}
+          description: "debt_id -> extra INR to pay this month (beyond minimum)"
+        reasoning:
+          type: string
+          minLength: 10
+
+  - name: crisis_negotiation
+    description: >
+      Negotiate with 3 creditors sequentially under a 60% income crisis.
+      Each creditor offers settlement, deferral, or balance transfer options.
+      Stochastic acceptance — same action yields different outcomes per episode.
+      Multi-objective reward: money saved (60%) + credit score (25%) + reasoning (15%).
+    difficulty: hard
+    max_steps: 8
+    reward_range: [0.0, 1.0]
+    action_schema:
+      type: object
+      required: [creditor_id, option, reasoning]
+      properties:
+        creditor_id:
+          type: string
+          description: The creditor to negotiate with this step
+        option:
+          type: string
+          enum: [accept_settlement, request_deferral, balance_transfer, minimum_payment, skip_creditor]
+        counter_offer_amount:
+          type: number
+          minimum: 0
+          description: Optional counter-offer amount in INR
+        reasoning:
+          type: string
+          minLength: 10
+
+reward:
+  type: continuous
+  range: [0.0, 1.0]
+  partial_credit: true
+  description: >
+    All graders emit partial-credit rewards at each step.
+    Reward is not binary — agents receive meaningful signal even for
+    suboptimal actions. This enables genuine reinforcement learning.
+
+observation:
+  includes:
+    - financial_profile (debts, income, expenses, credit_score)
+    - context_message (narrative guidance for the agent)
+    - available_actions (structured action descriptions)
+    - metrics (running totals: interest_accrued, interest_saved, credit_score)
+    - step (current step number)
+
+infrastructure:
+  runtime_limit_minutes: 20
+  max_vcpu: 2
+  max_memory_gb: 8
+  framework: fastapi
+  python_version: "3.11"
+  port: 7860
+
+variables:
+  API_BASE_URL:
+    description: LLM API endpoint (OpenAI-compatible)
+    default: "https://router.huggingface.co/v1"
+  MODEL_NAME:
+    description: Model identifier for inference
+    default: "Qwen/Qwen2.5-72B-Instruct"
+  HF_TOKEN:
+    description: Hugging Face API token
+    required: true
